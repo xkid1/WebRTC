@@ -1,0 +1,112 @@
+[package]
+name = "rtcstack-core"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+description = "Core WebRTC engine (ICE-lite, STUN, DTLS-SRTP, SFrame E2EE, SFU routing) for the rtcstack npm package"
+license = "MIT"
+repository = "https://github.com/your-org/rtcstack"
+publish = false
+
+[lib]
+# The suggested layout uses `src/mod.rs` as the crate root.
+path = "src/mod.rs"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["native"]
+# Full server runtime: UDP sockets, tokio, DTLS handshake.
+native = ["dep:tokio", "dep:webrtc-dtls", "dep:webrtc-util", "dep:async-trait", "dep:getrandom", "dep:tracing"]
+# Node.js addon via napi-rs (implies `native`).
+napi = ["native", "dep:napi", "dep:napi-derive", "dep:napi-build"]
+# Browser build: pure computation, raw C ABI exports, no runtime/IO, no RNG inside wasm.
+wasm = []
+# Test-only accessors (e.g. `RtcServer::registry_sizes`). Not for production use.
+test-support = []
+
+[dependencies]
+# Cryptography: audited, pure-Rust RustCrypto crates (wasm-compatible). Never roll your own primitives.
+# `zeroize`: wipe expanded AES round keys on drop.
+aes = { version = "0.8", features = ["zeroize"] }
+aes-gcm = { version = "0.10", features = ["zeroize"] }
+# ghash/polyval are NOT used directly: they are listed only so cargo's feature
+# unification turns on their `zeroize` feature for the copies aes-gcm pulls in
+# (versions match Cargo.lock), which wipes the GHASH subkey on drop.
+ghash = { version = "0.5", features = ["zeroize"] }
+polyval = { version = "0.6", features = ["zeroize"] }
+hmac = "0.12"
+sha1 = "0.10"
+sha2 = "0.10"
+hkdf = "0.12"
+x25519-dalek = { version = "2", features = ["static_secrets"] }
+subtle = "2.5"
+zeroize = "1.7"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# native-only
+tokio = { version = "1", features = ["net", "rt-multi-thread", "sync", "time", "macros"], optional = true }
+webrtc-dtls = { version = "0.12", optional = true }
+webrtc-util = { version = "0.11", default-features = false, features = ["conn"], optional = true }
+async-trait = { version = "0.1", optional = true }
+getrandom = { version = "0.2", optional = true }
+# Structured diagnostics. Never log key material, ICE passwords or full SDP.
+tracing = { version = "0.1", default-features = false, features = ["std"], optional = true }
+
+# napi-only
+napi = { version = "3", default-features = false, features = ["napi8", "async", "tokio_rt"], optional = true }
+napi-derive = { version = "3", optional = true }
+
+[build-dependencies]
+napi-build = { version = "2", optional = true }
+
+[[test]]
+name = "pipeline"
+path = "tests/pipeline.rs"
+required-features = ["native"]
+
+# Fast, broad smoke test: one happy path and one error path per public area.
+[[test]]
+name = "smoke"
+path = "tests/smoke.rs"
+required-features = ["native"]
+
+# Multi-peer scenarios over real UDP, DTLS and SRTP.
+[[test]]
+name = "e2e"
+path = "tests/e2e.rs"
+required-features = ["native"]
+
+# Allocation-counting leak tests. `harness = false`: the binary runs its
+# phases one after another on a single thread, because a global allocator
+# counter is only meaningful without parallel noise. Plain `cargo test` is
+# therefore reliable; no `--test-threads=1` needed.
+[[test]]
+name = "leak"
+path = "tests/leak.rs"
+harness = false
+required-features = ["native"]
+
+[dev-dependencies]
+tokio = { version = "1", features = ["full", "test-util"] }
+# Self dev-dependency: enables the `test-support` feature (test-only accessors)
+# for the integration tests without making it a default feature.
+rtcstack-core = { path = ".", default-features = false, features = ["test-support"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = 3
+strip = "symbols"
+# The Node addon unwinds: a panic (even one inside a dependency) must become a
+# rejected promise / thrown JS error via `#[napi(catch_unwind)]`, not kill the
+# host process. `overflow-checks` makes arithmetic bugs fail loudly instead of
+# silently wrapping; combined with unwinding, such a bug is a JS error.
+panic = "unwind"
+overflow-checks = true
+
+[profile.release-wasm]
+inherits = "release"
+opt-level = "z"
+# wasm32-unknown-unknown cannot unwind.
+panic = "abort"
