@@ -1,0 +1,130 @@
+{
+  "name": "@xkid1/webrtc",
+  "version": "0.1.0",
+  "description": "WebRTC stack for Node.js and browsers: Rust core (ICE-lite, DTLS-SRTP, SFU) via N-API, SFrame end-to-end encryption, zero runtime dependencies.",
+  "keywords": [
+    "webrtc",
+    "sfu",
+    "rtc",
+    "ice",
+    "dtls",
+    "srtp",
+    "sframe",
+    "e2ee",
+    "napi",
+    "rust",
+    "signaling"
+  ],
+  "license": "MIT",
+  "author": "xkid1",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xkid1/WebRTC.git",
+    "directory": "package"
+  },
+  "bugs": "https://github.com/xkid1/WebRTC/issues",
+  "homepage": "https://github.com/xkid1/WebRTC#readme",
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "packageManager": "yarn@4.18.0",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "node": {
+        "types": "./dist/apps/node/index.d.ts",
+        "default": "./dist/apps/node/index.js"
+      },
+      "browser": {
+        "types": "./dist/apps/browser/index.d.ts",
+        "default": "./dist/apps/browser/index.js"
+      },
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./browser": {
+      "types": "./dist/apps/browser/index.d.ts",
+      "default": "./dist/apps/browser/index.js"
+    },
+    "./browser/e2ee-worker": "./dist/apps/browser/e2ee-worker.js",
+    "./browser/rtcstack.wasm": "./wasm/rtcstack.wasm",
+    "./node": {
+      "types": "./dist/apps/node/index.d.ts",
+      "default": "./dist/apps/node/index.js"
+    },
+    "./core": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "native/*.node",
+    "wasm/*.wasm",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "clean": "node scripts/clean.mjs",
+    "build": "yarn clean && yarn build:js && yarn build:types && node scripts/rewrite-aliases.mjs && yarn verify",
+    "verify": "node scripts/verify-dist.mjs",
+    "build:js": "swc src -d dist --strip-leading-paths --config-file .swcrc",
+    "build:types": "tsc -p tsconfig.build.json",
+    "build:native": "napi build --platform --release --manifest-path ../rust/Cargo.toml --features napi --output-dir native --no-js --dts index.d.ts -- --locked",
+    "build:native:debug": "napi build --platform --manifest-path ../rust/Cargo.toml --features napi --output-dir native --no-js --dts index.d.ts -- --locked",
+    "build:wasm": "cargo build --locked --manifest-path ../rust/Cargo.toml --target wasm32-unknown-unknown --profile release-wasm --no-default-features --features wasm && node scripts/copy-wasm.mjs",
+    "build:all": "yarn build:native && yarn build:wasm && yarn build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "prepublishOnly": "yarn typecheck && yarn lint && yarn test && yarn build && yarn verify --strict"
+  },
+  "napi": {
+    "binaryName": "webrtc",
+    "targets": [
+      "x86_64-unknown-linux-gnu",
+      "aarch64-unknown-linux-gnu",
+      "x86_64-unknown-linux-musl",
+      "aarch64-unknown-linux-musl",
+      "x86_64-apple-darwin",
+      "aarch64-apple-darwin",
+      "x86_64-pc-windows-msvc",
+      "aarch64-pc-windows-msvc"
+    ]
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@napi-rs/cli": "^3.11.1",
+    "@swc/cli": "^0.8.2",
+    "@swc/core": "^1.16.22",
+    "@types/node": "^26.6.6",
+    "@vitest/coverage-v8": "^5.1.0",
+    "@vitest/eslint-plugin": "^1.6.28",
+    "eslint": "^10.14.0",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-import-resolver-typescript": "^4.4.4",
+    "eslint-plugin-import-x": "^4.18.0",
+    "eslint-plugin-n": "^18.5.0",
+    "eslint-plugin-security": "^4.2.1",
+    "globals": "^17.14.0",
+    "jiti": "^2.7.0",
+    "prettier": "^3.9.10",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.72.1",
+    "vite": "^8.3.6",
+    "vitest": "^5.1.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}
